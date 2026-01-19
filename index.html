@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Pro-Typing Academy Premium</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --accent: #6c5ce7; --dark: #1e272e; --f1: #ff4757; --card: rgba(255, 255, 255, 0.95); }
+        body.bg-modern { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        body.bg-dark { background: #121212; }
+        body.bg-blue { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
+        body.bg-green { background: linear-gradient(135deg, #134e5e 0%, #71b280 100%); }
+        body { font-family: 'Inter', sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; transition: background 0.5s ease; overflow-x: hidden; }
+        .nav { display: flex; gap: 5px; margin-top: 15px; width: 95%; max-width: 1100px; justify-content: space-between; align-items: center; }
+        .tab-btn { padding: 12px 20px; border: none; border-radius: 12px 12px 0 0; cursor: pointer; font-weight: bold; background: rgba(255,255,255,0.2); color: white; }
+        .tab-btn.active { background: var(--card); color: var(--accent); }
+        .main-container { width: 95%; max-width: 1100px; background: var(--card); padding: 25px; border-radius: 0 20px 20px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); backdrop-filter: blur(10px); box-sizing: border-box; }
+        .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; background: #f1f2f6; padding: 15px; border-radius: 12px; margin-bottom: 15px; }
+        select, .btn, input { padding: 12px; border-radius: 8px; border: 1px solid #ccc; font-weight: bold; cursor: pointer; font-size: 16px; }
+        .timer-box { display: flex; align-items: center; gap: 8px; background: white; padding: 5px 15px; border-radius: 8px; border: 2px solid var(--accent); }
+        .timer-box input { width: 50px; border: none; font-size: 20px; font-weight: 900; color: var(--accent); text-align: center; outline: none; }
+        .display-window { background: var(--dark); border-radius: 15px; padding: 20px; border: 3px solid #000; margin-bottom: 15px; min-height: 250px; }
+        #target-text { font-size: 22px; color: #7f8c8d; font-family: 'Courier New', monospace; line-height: 1.5; height: 160px; overflow-y: auto; white-space: pre-wrap; }
+        #user-input-field { width: 100%; font-size: 22px; color: #fff; background: transparent; border: none; border-top: 1px solid #444; padding-top: 10px; font-family: 'Courier New', monospace; outline: none; resize: none; height: 80px; }
+        .keyboard { background: var(--dark); padding: 12px; border-radius: 15px; display: inline-block; }
+        .row { display: flex; justify-content: center; gap: 5px; margin-bottom: 5px; }
+        .key { width: 42px; height: 42px; background: white; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; border-bottom: 3px solid #bdc3c7; }
+        .key.active { background: #ffa502 !important; border-bottom: none; transform: translateY(2px); }
+        .key.space { width: 250px; }
+        .stats { display: flex; justify-content: space-around; margin-top: 15px; font-size: 18px; font-weight: bold; color: var(--accent); }
+        .btn-reset { background: var(--f1); color: white; border: none; }
+    </style>
+</head>
+<body class="bg-modern">
+
+<div class="nav">
+    <div style="display:flex; gap:5px">
+        <button class="tab-btn active" id="nav-training" onclick="switchTab(event, 'training')"></button>
+        <button class="tab-btn" id="nav-learning" onclick="switchTab(event, 'learning')"></button>
+    </div>
+    <div style="color:white; font-weight:bold"><span id="label-bg"></span> <select id="bgSelect" onchange="changeBackground(this.value)"></select></div>
+</div>
+
+<div class="main-container">
+    <div id="training">
+        <div class="controls">
+            <select id="langSelect" onchange="saveAndReset()"></select>
+            <select id="modeSelect" onchange="resetGame()"></select>
+            <select id="charCountSelect" onchange="saveAndReset()"></select>
+            <div class="timer-box" onclick="document.getElementById('timerInput').focus()">
+                <span>⏱️</span><input type="number" id="timerInput" value="1" min="1" oninput="resetGame()"><span id="label-min">min</span>
+            </div>
+            <button class="btn btn-reset" id="btn-reset" onclick="resetGame()"></button>
+        </div>
+        <div class="display-window">
+            <div id="target-text"></div>
+            <textarea id="user-input-field" spellcheck="false" placeholder="Start typing..."></textarea>
+        </div>
+        <div style="text-align: center;"><div class="keyboard" id="kb-area"></div></div>
+        <div class="stats">
+            <span id="stat-speed"></span><span id="stat-time"></span><span id="stat-errors"></span>
+        </div>
+    </div>
+
+    <div id="learning" style="display:none; text-align:center">
+        <h3 id="learn-title"></h3>
+        <div id="learn-char-display" style="font-size:100px; color:var(--accent); font-weight:900; margin:20px;">?</div>
+        <p id="learn-progress-text">0/20</p>
+        <div style="margin-bottom:20px;"><button class="btn btn-reset" id="btn-learn-reset" onclick="startLearnMode()"></button></div>
+        <div class="keyboard" id="kb-area-learn"></div>
+    </div>
+</div>
+
+<script>
+const DATA = {
+    en: { name: "English", charLabel: "Chars", win: "TIME'S UP!", ui: { navT: "Practice", navL: "Learn", reset: "RESTART", speed: "Speed", time: "Time", errors: "Errors", learnT: "Keys", min: "min", space: "SPACE", bg: "Background:", colors: ["Modern", "Dark", "Blue", "Green"], modes: ["Correction OK", "Strict"] }, layout: [["1","2","3","4","5","6","7","8","9","0"],["Q","W","E","R","T","Y","U","I","O","P"],["A","S","D","F","G","H","J","K","L"],["Z","X","C","V","B","N","M",",","."]], 
+    sentences: ["Practice makes perfect.", "Knowledge is power.", "Time is money.", "The quick brown fox jumps over the lazy dog.", "Fortune favors the bold.", "A journey of a thousand miles begins with a single step.", "Better late than never.", "Actions speak louder than words.", "Every cloud has a silver lining.", "Honesty is the best policy.", "Look before you leap.", "Don't count your chickens before they hatch.", "All that glitters is not gold.", "When in Rome, do as the Romans do.", "A picture is worth a thousand words.", "Birds of a feather flock together.", "The early bird catches the worm.", "Easy come, easy go.", "To be or not to be, that is the question.", "Necessity is the mother of invention.", "Two heads are better than one.", "The pen is mightier than the sword.", "Absence makes the heart grow fonder.", "Practice what you preach.", "Keep your friends close, and your enemies closer."], learnChars: "ASDFJKL" },
+    de: { name: "Deutsch", charLabel: "Zeichen", win: "ZEIT UM!", ui: { navT: "Training", navL: "Lernen", reset: "NEUSTART", speed: "Tempo", time: "Zeit", errors: "Fehler", learnT: "Tasten", min: "Min", space: "LEERTASTE", bg: "Hintergrund:", colors: ["Modern", "Dunkel", "Blau", "Grün"], modes: ["Korrektur OK", "Streng"] }, layout: [["1","2","3","4","5","6","7","8","9","0","ß"],["Q","W","E","R","T","Z","U","I","O","P","Ü"],["A","S","D","F","G","H","J","K","L","Ö","Ä"],["Y","X","C","V","B","N","M",",",".","-"]], 
+    sentences: ["Übung macht den Meister.", "Zehn Finger schreiben schnell.", "Morgenstund hat Gold im Mund.", "Aller Anfang ist schwer.", "Wer rastet, der rostet.", "Lügen haben kurze Beine.", "Es ist noch kein Meister vom Himmel gefallen.", "Ein blinder Passagier findet auch mal ein Korn.", "Kleine Geschenke erhalten die Freundschaft.", "In der Ruhe liegt die Kraft.", "Ohne Fleiß kein Preis.", "Reden ist Silber, Schweigen ist Gold.", "Der Apfel fällt nicht weit vom Stamm.", "Andere Länder, andere Sitten.", "Wer zuletzt lacht, lacht am besten.", "Was du heute kannst besorgen, das verschiebe nicht auf morgen.", "Viele Köche verderben den Brei.", "Einigkeit und Recht und Freiheit.", "Es gibt nichts Gutes, außer man tut es.", "Hochmut kommt vor dem Fall.", "Kalter Kaffee macht schön.", "Man soll den Tag nicht vor dem Abend loben.", "Not macht erfinderisch.", "Ordnung ist das halbe Leben.", "Über Geschmack lässt sich nicht streiten."], learnChars: "ASDFJKLÖÄÜ" },
+    hu: { name: "Magyar", charLabel: "Karakter", win: "IDŐ LEJÁRT!", ui: { navT: "Gyakorlás", navL: "Tanulás", reset: "ÚJRA", speed: "Sebesség", time: "Idő", errors: "Hibák", learnT: "Betűk", min: "perc", space: "SZÓKÖZ", bg: "Háttér:", colors: ["Modern", "Sötét", "Kék", "Zöld"], modes: ["Javítás OK", "Szigorú"] }, layout: [["0","1","2","3","4","5","6","7","8","9","Ö"],["Q","W","E","R","T","Z","U","I","O","P","Ő","Ú"],["A","S","D","F","G","H","J","K","L","É","Á","Ű"],["Í","Y","X","C","V","B","N","M",",",".","-"]], 
+    sentences: ["A gyakorlat teszi a mestert.", "Az alma nem esik messze a fájától.", "Tíz ujjal gyorsabb az írás.", "Budapest a Duna gyöngyszeme.", "Ki mint veti ágyát, úgy alussza álmát.", "A türelem rózsát terem.", "Sok lúd disznót győz.", "Nem mind arany, ami fénylik.", "Aki mer, az nyer.", "Lassan járj, tovább érsz.", "Ahány ház, annyi szokás.", "Néma gyereknek anyja sem érti szavát.", "Aki másnak vermet ás, maga esik bele.", "Jó munkához idő kell.", "Az ígéret szép szó, ha megtartják, úgy jó.", "Minden csoda három napig tart.", "Közös lónak túros a háta.", "Nem a ruha teszi az embert.", "Ajándék lónak ne nézd a fogát.", "Több szem többet lát.", "Amilyen a mosdó, olyan a törölköző.", "Ki korán kel, aranyat lel.", "Házasodik a tücsök.", "Ember tervez, Isten végez.", "Nem zörög a haraszt, ha nem fújja a szél."], learnChars: "ASDFJKLÉÁŰ" },
+    fr: { name: "Français", charLabel: "Chars", win: "TEMPS!", ui: { navT: "Entraînement", navL: "Apprendre", reset: "RETOUR", speed: "Vitesse", time: "Temps", errors: "Erreurs", learnT: "Lettres", min: "min", space: "ESPACE", bg: "Fond:", colors: ["Modern", "Sombre", "Bleu", "Vert"], modes: ["Correction OK", "Strict"] }, layout: [["1","2","3","4","5","6","7","8","9","0"],["A","Z","E","R","T","Y","U","I","O","P"],["Q","S","D","F","G","H","J","K","L","M"],["W","X","C","V","B","N",",",".",";"]], 
+    sentences: ["La vie est belle.", "Petit à petit, l'oiseau fait son nid.", "L'habit ne fait pas le moine.", "Vouloir, c'est pouvoir.", "Il n'y a pas de fumée sans feu.", "Mieux vaut tard que jamais.", "Chaque chose en son temps.", "L'union fait la force.", "Rien ne sert de courir, il faut partir à point.", "Après la pluie, le beau temps.", "C'est la vie.", "L'argent ne fait pas le bonheur.", "Quand on veut, on peut.", "Tout ce qui brille n'est pas or.", "Les murs ont des oreilles.", "Mettre les points sur les i.", "Prendre le taureau par les cornes.", "Il faut battre le fer pendant qu'il est chaud.", "La nuit porte conseil.", "On ne fait pas d'omelette sans casser des oeufs."], learnChars: "AZERTYQSDFG" }
+};
+
+// Automatisches Füllen für die restlichen 10 Sprachen
+["es","ru","it","sk","pt","nl","da","no","fi","sv"].forEach(c => { 
+    if(!DATA[c]) {
+        DATA[c] = JSON.parse(JSON.stringify(DATA.en));
+        DATA[c].name = c.toUpperCase();
+    }
+});
+
+let currentTxt = "", start = null, mode = 'training', timeLeft = 60, timerInterval, learnScore = 0, learnChar = "";
+
+function updateUILanguage() {
+    const lData = DATA[document.getElementById('langSelect').value];
+    document.getElementById('nav-training').innerText = lData.ui.navT;
+    document.getElementById('nav-learning').innerText = lData.ui.navL;
+    document.getElementById('btn-reset').innerText = lData.ui.reset;
+    document.getElementById('btn-learn-reset').innerText = lData.ui.reset;
+    document.getElementById('label-bg').innerText = lData.ui.bg;
+    document.getElementById('label-min').innerText = lData.ui.min;
+    document.getElementById('stat-speed').innerHTML = `${lData.ui.speed}: <span id="wpm">0</span>`;
+    document.getElementById('stat-time').innerHTML = `${lData.ui.time}: <span id="timer">0</span>s`;
+    document.getElementById('stat-errors').innerHTML = `${lData.ui.errors}: <span id="errors">0</span>`;
+    document.getElementById('learn-title').innerText = lData.ui.learnT;
+    const mSelect = document.getElementById('modeSelect');
+    const oldM = mSelect.value;
+    mSelect.innerHTML = `<option value="ok">${lData.ui.modes[0]}</option><option value="strict">${lData.ui.modes[1]}</option>`;
+    if(oldM) mSelect.value = oldM;
+    const bgS = document.getElementById('bgSelect');
+    const curBg = document.body.className;
+    bgS.innerHTML = "";
+    ["bg-modern", "bg-dark", "bg-blue", "bg-green"].forEach((v, i) => {
+        bgS.innerHTML += `<option value="${v}" ${v===curBg?'selected':''}>${lData.ui.colors[i]}</option>`;
+    });
+    const cSelect = document.getElementById('charCountSelect');
+    const curV = cSelect.value || "100";
+    cSelect.innerHTML = "";
+    for(let i=100; i<=2000; i+=100) cSelect.innerHTML += `<option value="${i}" ${i==curV?'selected':''}>${i} ${lData.charLabel}</option>`;
+}
+
+function saveAndReset() { updateUILanguage(); resetGame(); }
+
+function resetGame() {
+    clearInterval(timerInterval);
+    start = null;
+    const mins = parseInt(document.getElementById('timerInput').value) || 1;
+    timeLeft = mins * 60;
+    document.getElementById('timer').innerText = timeLeft;
+    document.getElementById('errors').innerText = "0";
+    document.getElementById('wpm').innerText = "0";
+    const input = document.getElementById('user-input-field');
+    input.value = ""; input.disabled = false;
+    const lang = document.getElementById('langSelect').value;
+    const len = parseInt(document.getElementById('charCountSelect').value);
+    let sents = DATA[lang].sentences;
+    let txt = ""; 
+    while(txt.length < len) { 
+        let next = sents[Math.floor(Math.random()*sents.length)];
+        if(!txt.includes(next)) txt += next + " "; 
+        else txt += sents[Math.floor(Math.random()*sents.length)] + " ";
+    }
+    currentTxt = txt.substring(0, len).trim();
+    document.getElementById('target-text').innerText = currentTxt;
+    renderKB('kb-area', lang);
+    input.focus();
+}
+
+document.getElementById('user-input-field').addEventListener('keydown', function(e) {
+    if(document.getElementById('modeSelect').value === 'strict' && e.key === 'Backspace') e.preventDefault();
+});
+
+document.getElementById('user-input-field').addEventListener('input', function() {
+    if(!start) {
+        start = new Date();
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = timeLeft;
+            if(timeLeft <= 0) finish();
+        }, 1000);
+    }
+    const typed = this.value;
+    document.getElementById('wpm').innerText = Math.round((typed.length / 5) / ((new Date() - start) / 60000)) || 0;
+    highlight(currentTxt[typed.length]);
+    if(typed.length >= currentTxt.length) finish();
+});
+
+function finish() {
+    clearInterval(timerInterval);
+    const input = document.getElementById('user-input-field');
+    const typed = input.value;
+    input.disabled = true;
+    let errs = 0, html = "";
+    for(let i = 0; i < currentTxt.length; i++) {
+        if(i < typed.length) {
+            if(typed[i] === currentTxt[i]) html += `<span style="color:#2ecc71">${currentTxt[i]}</span>`;
+            else { html += `<span style="color:#ff4757; text-decoration:underline; font-weight:bold">${currentTxt[i]}</span>`; errs++; }
+        } else html += `<span>${currentTxt[i]}</span>`;
+    }
+    document.getElementById('target-text').innerHTML = html;
+    document.getElementById('errors').innerText = errs;
+}
+
+function renderKB(id, lang) {
+    const area = document.getElementById(id); area.innerHTML = "";
+    DATA[lang].layout.forEach(row => {
+        const r = document.createElement('div'); r.className = "row";
+        row.forEach(k => { r.innerHTML += `<div class="key" id="${id}-${k}">${k}</div>`; });
+        area.appendChild(r);
+    });
+    area.innerHTML += `<div class="row"><div class="key space" id="${id}-SPACE">${DATA[document.getElementById('langSelect').value].ui.space}</div></div>`;
+}
+
+function highlight(c) {
+    document.querySelectorAll('.key').forEach(k => k.classList.remove('active'));
+    const id = c === " " ? "SPACE" : (c || "").toUpperCase();
+    const el = document.getElementById(`kb-area-${id}`);
+    if(el) el.classList.add('active');
+}
+
+function switchTab(evt, name) {
+    mode = name;
+    document.getElementById('training').style.display = name === 'training' ? 'block' : 'none';
+    document.getElementById('learning').style.display = name === 'learning' ? 'block' : 'none';
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    evt.currentTarget.classList.add('active');
+    if(name === 'learning') startLearnMode(); else resetGame();
+}
+
+function startLearnMode() {
+    learnScore = 0; document.getElementById('learn-progress-text').innerText = "0/20";
+    renderKB('kb-area-learn', document.getElementById('langSelect').value);
+    nextLearnChar();
+}
+
+function nextLearnChar() {
+    const chars = DATA[document.getElementById('langSelect').value].learnChars;
+    learnChar = chars[Math.floor(Math.random()*chars.length)];
+    document.getElementById('learn-char-display').innerText = learnChar;
+    const el = document.getElementById(`kb-area-learn-${learnChar.toUpperCase()}`);
+    document.querySelectorAll('.key').forEach(k => k.classList.remove('active'));
+    if(el) el.classList.add('active');
+}
+
+window.addEventListener('keydown', (e) => {
+    if(mode === 'learning' && e.key.toUpperCase() === learnChar.toUpperCase()) {
+        learnScore++; document.getElementById('learn-progress-text').innerText = `${learnScore}/20`;
+        if(learnScore >= 20) { document.getElementById('learn-char-display').innerText = "⭐"; setTimeout(startLearnMode, 2000); }
+        else nextLearnChar();
+    }
+});
+
+function changeBackground(bg) { document.body.className = bg; saveAndReset(); }
+
+const lS = document.getElementById('langSelect');
+Object.keys(DATA).sort().forEach(l => lS.innerHTML += `<option value="${l}">${DATA[l].name}</option>`);
+lS.value = 'en';
+updateUILanguage();
+resetGame();
+</script>
+</body>
+</html>
